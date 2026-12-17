@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets (clé Groq, mots de passe) : ne jamais les publier
+.env
+*.env
+
+# Gros fichiers recalculables
+*.pkl
+*.zip
+data/meteo/
+results_test/
+
+# Résultats : recalculés par run.py ; on garde seulement les analyses longues à refaire
+results/*
+!results/pareto_calme/
+!results/sensibilite_calme/
+!results/sensibilite_mistral/
+!results/navigation_imposee_calme_mistral.json
+!results/valeur_stochastique_mistral*.json
+!results/valeur_stochastique_mistral*.csv
+
+# Outils locaux
+cloudflared*.exe
+*.log

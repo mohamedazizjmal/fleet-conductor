@@ -1,0 +1,19 @@
+Grille : 25583 cellules de mer ; 8 navires ; 28 ports
+  S1 MSC World Europa   carburant LNG, vitesse économique 13.8 kn, 22 ports compatibles
+  S2 Costa Smeralda     carburant LNG, vitesse économique 12.9 kn, 22 ports compatibles
+  S3 MSC Grandiosa      carburant HFO, vitesse économique 12.9 kn, 22 ports compatibles
+  S4 Costa Fascinosa    carburant MGO, vitesse économique 11.2 kn, 26 ports compatibles
+  S5 Celebrity Apex     carburant HFO, vitesse économique 13.3 kn, 24 ports compatibles
+  S6 Viking Venus       carburant MGO, vitesse économique 11.1 kn, 27 ports compatibles
+  S7 Silver Dawn        carburant MGO, vitesse économique 10.7 kn, 27 ports compatibles
+  S8 Le Lapérouse       carburant MGO, vitesse économique 8.6 kn, 28 ports compatibles
+
+=== Scénario reel_prevision_2026-12-12 (météo data\meteo\prevision_2026-12-12.npz, occupation des ports x1.0) ===
+  météo réelle : Open-Meteo : 192 pas de temps (0 à 191 h), grille 32 x 85, Hs max 7.1 m
+  trajets prêts (69810 options, 454 s)
+  it   0  LP        929,743  LB -1,599,043,927  écart 1.72e+03  + 10 col  (50 col, écarts capacité 0.0)
+  it   1  LP        929,743  LB        929,743  écart 1.25e-16  +  0 col  (50 col, écarts capacité 0.0)
+  plan central : F = 929,743 €, coût 4,212,445 €, CO2 8,839 t, malades 104, 35 escales
+  premier arrivé : F = 933,044 € (0 navire(s) sans solution)
+
+Terminé.

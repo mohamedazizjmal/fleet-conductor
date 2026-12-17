@@ -1,0 +1,13 @@
+numpy
+scipy
+pandas
+ortools
+global-land-mask
+matplotlib
+dash
+plotly
+xarray
+netCDF4
+neo4j
+copernicusmarine
+requests

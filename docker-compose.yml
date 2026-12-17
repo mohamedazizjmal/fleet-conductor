@@ -1,0 +1,15 @@
+# Neo4j pour Fleet Conductor :  docker compose up -d   puis   http://localhost:7474  (neo4j / fleetconductor)
+services:
+  neo4j:
+    image: neo4j:5
+    container_name: fleet-neo4j
+    ports:
+      - "7474:7474"   # Neo4j Browser
+      - "7687:7687"   # protocole bolt (Python)
+    environment:
+      - NEO4J_AUTH=neo4j/fleetconductor
+    volumes:
+      - ./data:/var/lib/neo4j/import   # les CSV sont lus par LOAD CSV 'file:///...'
+      - neo4j-data:/data
+volumes:
+  neo4j-data:
