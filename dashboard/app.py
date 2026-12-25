@@ -112,9 +112,11 @@ def default_assistant_factory(neo4j=None):
     """Connexion paresseuse : Neo4j (paramètres --neo4j, sinon ceux du docker-compose) + LLM si configuré."""
     def make():
         from fc.assistant import Assistant, Neo4jRunner
-        uri, user, pwd = neo4j or (os.environ.get("NEO4J_URI", "bolt://localhost:7687"),
-                                   os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", "fleetconductor"))
-        return Assistant(Neo4jRunner(uri, user, pwd))
+        env = os.environ
+        uri, user, pwd = neo4j or (env.get("NEO4J_URI", "bolt://localhost:7687"),
+                                   env.get("NEO4J_USER") or env.get("NEO4J_USERNAME") or "neo4j",
+                                   env.get("NEO4J_PASSWORD", "fleetconductor"))
+        return Assistant(Neo4jRunner(uri, user, pwd, database=env.get("NEO4J_DATABASE") or None))
     return make
 
 
@@ -153,7 +155,7 @@ def build_app(store: Store, assistant_factory=None):
             tab("Vue d'ensemble", "overview"), tab("Carte", "map"), tab("Fiche navire", "ship"), tab("Quais", "berths"),
             tab("Prix de congestion", "congestion"), tab("Alertes", "alerts"), tab("Scénarios", "compare"),
             tab("Front de Pareto", "pareto"), tab("Sensibilité", "sens"), tab("Simulateur", "sim"),
-            tab("Comparateur de trajet", "trajet"), tab("Assistant IA", "assistant"),
+            tab("Comparateur de trajet", "trajet"), tab("Graphe Neo4j", "graphe"), tab("Assistant IA", "assistant"),
         ])
 
         return html.Div([
@@ -187,6 +189,9 @@ def build_app(store: Store, assistant_factory=None):
 
     app.layout = serve_layout
 
+    from dashboard.graphe_tab import register as register_graphe
+    register_graphe(app, store)
+
     @app.callback(Output("clock", "children"), Input("clock-tick", "n_intervals"))
     def clock(_):
         return datetime.now().strftime("%H:%M:%S")
@@ -214,6 +219,9 @@ def build_app(store: Store, assistant_factory=None):
             return sim_tab(store, sim_job)
         if tab == "trajet":
             return trajet_tab(store, get_comparateur())
+        if tab == "graphe":
+            from dashboard.graphe_tab import graphe_tab
+            return graphe_tab(store, sc, hero, section)
         if tab == "assistant":
             return assistant_tab(get_assistant(), holder["error"])
         return compare_tab(store)
@@ -226,6 +234,15 @@ def build_app(store: Store, assistant_factory=None):
     def sim_start(_n, meteo, saison, fuel, ets, sat, ports, day):
         spec = dict(meteo=meteo, saison=float(saison), carburant=float(fuel), ets=float(ets),
                     satisfaction=float(sat), fermetures=[(p, None if day == "all" else int(day)) for p in (ports or [])])
+        if os.environ.get("VERCEL"):
+            # en ligne (Vercel) : pas de calcul en arrière-plan, chaque requête peut arriver sur une autre
+            # instance ; on calcule donc dans la requête elle-même et on renvoie directement le résultat
+            from fc.simulate import solve
+            try:
+                res = solve(spec, log=lambda *_: None)
+            except Exception as e:  # noqa: BLE001
+                res = dict(ok=False, erreur=f"Erreur pendant le calcul : {e}", spec=spec)
+            return True, sim_result(store, res)
         if not sim_job.start(spec):
             return False, no_update
         return False, section("Calcul en cours", html.Div("Démarrage…", className="panel-note"))
@@ -468,13 +485,20 @@ def map_figure(store, sc, t, ref=None):
     S = store.scenarios[sc]
     weather = S["res"].get("meteo") or "calme"
     start = S["res"].get("meteo_debut")
-    hla, hlo, hs = store.hs_grid(weather, t, start=start)
+    try:
+        grid = store.hs_grid(weather, t, start=start, scenario=sc)
+    except Exception:  # noqa: BLE001  (fichier météo absent ou illisible : carte sans houle)
+        grid = None
     wlabel = os.path.basename(weather) + (f", départ le {start}" if start else "")
+    if grid is None:
+        wlabel += ", houle non disponible ici"
     lla, llo, land = store.land_grid()
     fig = go.Figure()
-    fig.add_trace(go.Heatmap(x=hlo, y=hla, z=hs, zmin=0, zmax=6, colorscale=SEA_SCALE, hoverongaps=False,
-                             colorbar=dict(title="Hs (m)", thickness=12, len=0.6, outlinewidth=0),
-                             hovertemplate="Hs %{z:.1f} m<extra></extra>"))
+    if grid is not None:
+        hla, hlo, hs = grid
+        fig.add_trace(go.Heatmap(x=hlo, y=hla, z=hs, zmin=0, zmax=6, colorscale=SEA_SCALE, hoverongaps=False,
+                                 colorbar=dict(title="Hs (m)", thickness=12, len=0.6, outlinewidth=0),
+                                 hovertemplate="Hs %{z:.1f} m<extra></extra>"))
     fig.add_trace(go.Heatmap(x=llo, y=lla, z=land, colorscale=[[0, "#1a2a3d"], [1, "#1a2a3d"]],
                              showscale=False, hoverinfo="skip"))
     changed = set()
@@ -1112,8 +1136,14 @@ def assistant_tab(asst, error):
     from fc.assistant import EXAMPLE_QUESTIONS
     if asst is None:
         status = [html.Span("Neo4j : non connecté", className="chip chip-bad")]
+        online = bool(os.environ.get("VERCEL"))
         help_ = html.Div([
+            html.Div("L'assistant interroge la base Neo4j en ligne (Neo4j Aura), qui ne répond pas pour le moment : "
+                     "elle se met en pause après quelques jours sans utilisation. Réessayez dans quelques minutes ; "
+                     "le graphe reste visible dans l'onglet « Graphe Neo4j ».", className="panel-note")
+            if online else
             html.Div("L'assistant interroge le graphe Neo4j. Démarrez-le puis rechargez la page :", className="panel-note"),
+            None if online else
             html.Pre("docker compose up -d\npython tools/neo4j_tools.py load\npython tools/neo4j_tools.py writeback",
                      className="cypher"),
             html.Div(f"Détail : {error}", className="panel-note")])

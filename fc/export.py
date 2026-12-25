@@ -248,6 +248,10 @@ def save_all(outdir, scenario_id, res, chosen, cfg, kpi, extra, grid, data, rout
         zones = load_zones(getattr(cfg, "data_dir", "data"))
         legs = leg_records(chosen, routes, grid, zones, data.ports["eu_member"].to_dict())
         f.write(cypher_writeback(scenario_id, chosen, cong, {k: round(v, 1) for k, v in kpi.items()}, legs))
-    draw_map(os.path.join(outdir, "carte.png"), grid, data, chosen, routes, waves, t_hs,
-             title=f"Plan de flotte - scénario {scenario_id}")
+    try:
+        import matplotlib  # noqa: F401  (image statique facultative : absente des déploiements allégés)
+        draw_map(os.path.join(outdir, "carte.png"), grid, data, chosen, routes, waves, t_hs,
+                 title=f"Plan de flotte - scénario {scenario_id}")
+    except ImportError:
+        pass
     return cong

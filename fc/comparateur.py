@@ -35,8 +35,9 @@ CRITERES = {"conso": ("cout", "Consommation"), "duree": ("duree_h", "Durée"), "
 def meteos_disponibles(results_dir="results"):
     """Météos dont les routes sont déjà calculées (cache v2 de run.py) : {étiquette: (nom, début)}."""
     out = {}
-    for f in sorted(glob.glob(os.path.join(results_dir, "cache_*_v2.pkl"))):
-        tag = os.path.basename(f)[len("cache_"):-len("_v2.pkl")]
+    files = glob.glob(os.path.join(results_dir, "cache_*_v2.pkl")) + glob.glob(os.path.join(results_dir, "cache_*_v2.pkl.gz"))
+    for f in sorted(files):
+        tag = os.path.basename(f)[len("cache_"):].split("_v2.pkl")[0]
         if tag.endswith("_etendu"):
             continue
         if tag in ("calme", "mistral", "meltem"):
@@ -66,7 +67,12 @@ class Comparateur:
             name, start = meteos_disponibles(self.dir).get(meteo, (meteo, None))
             tag = os.path.splitext(os.path.basename(name))[0]
             path = os.path.join(self.dir, f"cache_{tag}{'_' + start if start else ''}{self.cfg.tag_navigation()}.pkl")
-            routes, _ = pickle.load(open(path, "rb"))
+            if os.path.exists(path):
+                routes, _ = pickle.load(open(path, "rb"))
+            else:                                            # cache compressé (déploiement en ligne)
+                import gzip
+                with gzip.open(path + ".gz", "rb") as f:
+                    routes, _ = pickle.load(f)
             self._routes[meteo] = routes
             self._waves[meteo] = run.load_waves(name, start)
         return self._routes[meteo], self._waves[meteo]

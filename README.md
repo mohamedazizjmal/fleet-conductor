@@ -132,6 +132,19 @@ l'exécute en lecture seule et rédige la réponse. La requête exécutée est a
    - Ollama (local) : `set LLM_BASE_URL=http://localhost:11434/v1` et `set LLM_MODEL=qwen2.5:7b`.
 4. Vérification : `python tools/assistant_check.py` (règles) ou `python tools/assistant_check.py --llm`.
 
+### L'assistant en ligne (Vercel + Neo4j Aura Free)
+
+1. Créez une instance gratuite sur console.neo4j.io (AuraDB Free) et téléchargez le fichier d'identifiants
+   `Neo4j-xxxx-Created-....txt` (à garder hors du dépôt : il est dans le .gitignore).
+2. Chargez le graphe et les plans dans Aura :
+   `python tools/neo4j_tools.py load --aura Neo4j-xxxx.txt` puis `python tools/neo4j_tools.py writeback --aura Neo4j-xxxx.txt`.
+   Les CSV sont envoyés par le programme : pas de LOAD CSV, donc rien à copier côté Neo4j.
+3. Vercel → Settings → Environment Variables : `NEO4J_URI`, `NEO4J_USER` (neo4j), `NEO4J_PASSWORD`,
+   et `GROQ_API_KEY` (facultatif), puis redéployez.
+4. GitHub (dépôt du site) → Settings → Secrets and variables → Actions : mêmes `NEO4J_URI`, `NEO4J_USER`,
+   `NEO4J_PASSWORD`. Chaque nuit, la tâche « Plan du jour » réécrit alors les plans dans Aura : l'assistant connaît
+   le plan du jour, et l'instance gratuite ne se met pas en pause (pause automatique après 3 jours d'inactivité).
+
 ## Simulateur « Et si… ? » (onglet « Simulateur »)
 
 Choisissez la météo, la saison, le prix des carburants et du CO₂, la valeur de la satisfaction et des ports
@@ -194,6 +207,17 @@ Le plan déterministe est déjà robuste : il ne dépasse jamais le seuil de sé
 stochastique paie une « assurance » (+2 % de coût d'exploitation) qui ne réduit que la queue de
 distribution du mal de mer. Recommandation : plan déterministe + replanification (simulateur),
 le mode stochastique restant disponible pour un armateur très prudent.
+
+## Graphe Neo4j (onglet « Graphe Neo4j »)
+
+Le graphe de connaissances est affiché de façon interactive dans le tableau de bord, **sans serveur Neo4j**
+(il fonctionne donc aussi sur le site en ligne). `fc/graphe.py` le reconstruit avec les mêmes fichiers et les
+mêmes règles que la base : `data/import.cypher` (nœuds, relations, relations dérivées) puis le `writeback.cypher`
+du scénario choisi (plan optimal réécrit). Six vues : schéma du graphe, un navire et ses contraintes, plan optimal
+d'un navire, un port, créneaux saturés (prix de congestion), graphe complet. Un clic sur un nœud ou une relation
+affiche ses propriétés, et chaque vue donne la requête Cypher équivalente à coller dans Neo4j Browser.
+
+    python -m fc.graphe --tous     # compte nœuds et relations (à comparer avec  python tools/neo4j_tools.py check)
 
 ## Comparateur de trajet (onglet « Comparateur de trajet »)
 
@@ -278,3 +302,26 @@ python tools/scenario_du_jour.py --date 2026-12-14
 Télécharge la prévision de vagues des 8 prochains jours (Open-Meteo Marine, gratuit, sans compte),
 calcule le plan optimal et l'ajoute au tableau de bord (« Prévision : semaine du … ») et au
 comparateur de trajet. La prévision change chaque jour : relancer la commande donne un nouveau plan.
+
+## Mise en ligne sur Vercel
+
+```
+python run.py                      # une fois : calcule les scénarios et les caches de routes
+python tools/prepare_vercel.py     # fabrique le dossier deploy_vercel/ (≈ 40 Mo)
+cd deploy_vercel
+vercel deploy --prod               # CLI Vercel : npm install -g vercel, puis vercel login
+```
+Le dossier contient un point d'entrée `app.py` (variable Flask `app`), des dépendances allégées
+(le paquet Python de Vercel est limité à 500 Mo ; ici ≈ 445 Mo) et les caches de routes compressés.
+En ligne, le simulateur calcule dans la requête (pas de calcul en arrière-plan) ; l'assistant IA
+demande une base Neo4j accessible en ligne (variables NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD et
+GROQ_API_KEY dans les réglages du projet Vercel).
+
+### Plan du jour automatique en ligne (GitHub Actions + Vercel)
+
+`deploy_vercel/` contient une tâche planifiée `.github/workflows/plan-du-jour.yml`. Une fois le dossier
+envoyé sur un dépôt GitHub relié au projet Vercel, chaque nuit à 01:30 (heure de Tunis) GitHub :
+télécharge la prévision de vagues, calcule le plan de la semaine qui commence
+(`tools/scenario_du_jour.py`), enregistre le résultat dans `results/` ; Vercel redéploie alors le site,
+qui affiche « Aujourd'hui · semaine du … ». Bouton « Run workflow » (onglet Actions) pour le lancer à la main.
+`prepare_vercel.py` garde le dossier `.git` : on peut le relancer puis `git push` pour publier une mise à jour.

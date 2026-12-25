@@ -5,6 +5,7 @@ ortools
 global-land-mask
 matplotlib
 dash
+dash-cytoscape
 plotly
 xarray
 netCDF4

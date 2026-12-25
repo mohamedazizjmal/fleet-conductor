@@ -120,6 +120,14 @@ def main():
                                                   dict(conso=1, duree=0.5, confort=1)) and
                       f"{len(cmp_['c'].variantes('S1', 'BCN', 'MRS', 0, m)[0])} variantes")
 
+    print("4 bis. Onglet Graphe Neo4j (sans serveur Neo4j)")
+    from dashboard.graphe_tab import graphe_tab, vue
+    from fc import graphe as G
+    sc0 = store.names[0]
+    check("onglet Graphe", lambda: graphe_tab(store, sc0, app_mod.hero, app_mod.section) and "")
+    for kind in ("schema", "navire", "plan", "port", "congestion", "complet"):
+        check(f"vue {kind} ({sc0})", lambda k=kind: f"{len(vue(G.graphe_scenario(store.dir, sc0), k, scenario=sc0)[0])} éléments")
+
     print("5. Neo4j et assistant")
     if args.rapide:
         skip("Neo4j", "option --rapide")

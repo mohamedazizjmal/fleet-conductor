@@ -37,6 +37,10 @@ def prepare(cfg, data, grid, ships, name, cache_dir, start=None):
     waves = load_waves(name, start)
     if os.path.exists(path):
         routes, legs = pickle.load(open(path, "rb"))
+    elif os.path.exists(path + ".gz"):                   # cache compressé (déploiement en ligne)
+        import gzip
+        with gzip.open(path + ".gz", "rb") as f:
+            routes, legs = pickle.load(f)
     else:
         routes, _ = build_routes(grid, data, waves, cfg, 24 * cfg.horizon_days)
         legs, _ = build_leg_options(ships, data, routes, waves, cfg)
